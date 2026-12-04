@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Quicksand', system-ui, sans-serif;
+  }
+  body {
+    @apply bg-cream-100 text-gray-800 antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Nunito', system-ui, sans-serif;
+    @apply font-extrabold;
+  }
+}
+
+@layer components {
+  .btn-cute {
+    @apply px-6 py-3 rounded-2xl font-bold font-display transition-all duration-300 
+           transform hover:scale-105 active:scale-95 shadow-cute hover:shadow-cute-hover
+           flex items-center justify-center gap-2;
+  }
+  .btn-primary {
+    @apply btn-cute bg-mint-200 hover:bg-mint-300 text-mint-500;
+  }
+  .btn-secondary {
+    @apply btn-cute bg-lemon-200 hover:bg-lemon-300 text-amber-700;
+  }
+  .btn-coral {
+    @apply btn-cute bg-coral-200 hover:bg-coral-300 text-rose-700;
+  }
+  .btn-sky {
+    @apply btn-cute bg-skycute-200 hover:bg-skycute-300 text-sky-700;
+  }
+  .card-cute {
+    @apply bg-white rounded-3xl shadow-cute p-6 transition-all duration-300
+           hover:shadow-cute-hover hover:-translate-y-1;
+  }
+  .input-cute {
+    @apply w-full px-5 py-3 rounded-2xl border-2 border-cream-200 bg-white
+           focus:border-mint-200 focus:ring-4 focus:ring-mint-50
+           transition-all duration-300 outline-none
+           font-body text-gray-700 placeholder-gray-400;
+  }
+  .tag-cute {
+    @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold;
+  }
+}
+
+/* 背景装饰 */
+.bg-dots-pattern {
+  background-image: radial-gradient(circle, #98D8C8 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* 卡通装饰气泡 */
+@keyframes floatBubble {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  25% { transform: translateY(-20px) translateX(10px); }
+  50% { transform: translateY(-10px) translateX(-10px); }
+  75% { transform: translateY(-30px) translateX(5px); }
+}
+
+.bubble {
+  animation: floatBubble 6s ease-in-out infinite;
+}
+
+/* 数字滚动动画 */
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.count-animate {
+  animation: countUp 0.6s ease-out;
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #FFF8F0;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #98D8C8;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #6BC8B4;
+}

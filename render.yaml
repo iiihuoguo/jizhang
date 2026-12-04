@@ -1,0 +1,21 @@
+# Render 部署配置
+# 文档: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: jizhang
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: JWT_SECRET
+        generateValue: true
+      # Turso 云数据库连接信息，部署时在 Render 控制台填写
+      - key: DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
