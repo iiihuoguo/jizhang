@@ -4,11 +4,41 @@
 import { Router, type Response } from 'express'
 import multer from 'multer'
 import { parse } from 'csv-parse/sync'
+import iconv from 'iconv-lite'
 import { getDb, saveDb, getCategoryEmoji } from '../db.js'
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js'
 
 const router = Router()
 const upload = multer({ storage: multer.memoryStorage() })
+
+/** 自动识别 UTF-8 / GBK 编码并解码 CSV 文本 */
+function decodeCsvBuffer(buffer: Buffer): string {
+  // 带 UTF-8 BOM
+  if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
+    return buffer.toString('utf-8').replace(/^\uFEFF/, '')
+  }
+  try {
+    // 严格按 UTF-8 解码，失败则回退到 GBK
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^\uFEFF/, '')
+  } catch {
+    // 国内银行 / 校园卡导出的 CSV 常见 GBK 编码
+    return iconv.decode(buffer, 'gbk')
+  }
+}
+
+/** 把各种日期格式规范化为 YYYY-MM-DD */
+function normalizeDate(value: string): string {
+  if (!value) return ''
+  const datePart = value.trim().split(/[ T]/)[0].replace(/\//g, '-')
+  const parts = datePart.split('-')
+  if (parts.length === 3) {
+    const [y, m, d] = parts
+    if (/^\d{4}$/.test(y) && /^\d{1,2}$/.test(m) && /^\d{1,2}$/.test(d)) {
+      return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+    }
+  }
+  return datePart
+}
 
 // 所有路由需要认证
 router.use(authMiddleware)
@@ -242,11 +272,12 @@ router.post('/import', upload.single('file'), async (req: AuthRequest, res: Resp
       return
     }
 
-    const fileContent = req.file.buffer.toString('utf-8')
+    const fileContent = decodeCsvBuffer(req.file.buffer)
     const records = parse(fileContent, {
       columns: true,
       skip_empty_lines: true,
-      trim: true
+      trim: true,
+      bom: true
     })
 
     if (records.length === 0) {
@@ -261,11 +292,20 @@ router.post('/import', upload.single('file'), async (req: AuthRequest, res: Resp
 
     for (let i = 0; i < records.length; i++) {
       const row = records[i] as Record<string, string>
-      // 兼容多种列名
-      const amount = parseFloat(row['金额'] || row['amount'] || row['价格'] || '')
-      const category = row['类别'] || row['category'] || row['类型'] || '其他'
-      const expense_date = row['日期'] || row['date'] || row['时间'] || row['expense_date'] || ''
-      const description = row['备注'] || row['description'] || row['描述'] || ''
+      const pick = (...keys: string[]): string => {
+        for (const key of keys) {
+          const v = row[key]
+          if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim()
+        }
+        return ''
+      }
+
+      // 兼容多种列名（含「金额（元）」「消费时间」「一级分类」等）
+      const amountText = pick('金额', '金额（元）', '金额(元)', '消费金额', 'amount', '价格')
+      const amount = parseFloat(amountText.replace(/[^\d.\-]/g, ''))
+      const category = pick('类别', '一级分类', '分类', '类型', 'category') || '其他'
+      const expense_date = normalizeDate(pick('日期', '消费时间', '交易时间', '时间', 'date', 'expense_date'))
+      const description = pick('备注', '描述', '消费项目', '说明', 'description')
 
       if (!amount || !expense_date) {
         failedCount++
@@ -275,7 +315,7 @@ router.post('/import', upload.single('file'), async (req: AuthRequest, res: Resp
 
       await database.run(
         'INSERT INTO expenses (user_id, amount, category, expense_date, description) VALUES (?, ?, ?, ?, ?)',
-        [req.userId!, amount, category || '其他', expense_date, description || '']
+        [req.userId!, amount, category, expense_date, description]
       )
       importedCount++
     }
